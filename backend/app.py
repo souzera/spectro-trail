@@ -14,10 +14,10 @@ def analyse():
 
     audio_file = request.files['audio']
 
-    analysis_result = generate_analysis(audio_file, step=2)
+    analysis_result = generate_analysis(audio_file, step=15)
 
     return jsonify(analysis_result), 200
 
 
 if __name__ == '__main__':
-    app.run(port=5000, debug=True)
+    app.run(host='0.0.0.0', port=5000, debug=True)

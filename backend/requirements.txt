@@ -20,12 +20,16 @@ msgpack==1.1.1
 numba==0.61.2
 numpy==2.2.6
 packaging==25.0
+pandas==2.3.1
 platformdirs==4.3.8
 pooch==1.8.2
 pycparser==2.22
+python-dateutil==2.9.0.post0
+pytz==2025.2
 requests==2.32.5
 scikit-learn==1.7.1
 scipy==1.16.1
+six==1.17.0
 soundfile==0.13.1
 soxr==0.5.0.post1
 standard-aifc==3.13.0
@@ -33,5 +37,6 @@ standard-chunk==3.13.0
 standard-sunau==3.13.0
 threadpoolctl==3.6.0
 typing_extensions==4.14.1
+tzdata==2025.2
 urllib3==2.5.0
 Werkzeug==3.1.3
