@@ -1,16 +1,35 @@
-import { useState, useRef } from "react";
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import * as THREE from "three";
+import { useState, useRef, useEffect } from "react";
 
+import Plot from "react-plotly.js";
 import { Play, Pause } from "lucide-react";
 
 export default function App() {
   const audioRef = useRef();
 
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioFile, setAudioFile] = useState(null);
+  const [analysisData, setAnalysisData] = useState(null);
+
+  const [currentIndex, setCurrentIndex] = useState(null);
+
+  useEffect(() => {
+    if (!audioRef.current || !analysisData) return;
+
+    const handleTimeUpdate = () => {
+      const time = audioRef.current.currentTime;
+      let idx = analysisData.time.findIndex((t) => t >= time);
+      if (idx === -1) idx = analysisData.time.length - 1;
+      setCurrentIndex(idx);
+    };
+
+    audioRef.current.addEventListener("timeupdate", handleTimeUpdate);
+
+    return () => {
+      audioRef.current.removeEventListener("timeupdate", handleTimeUpdate);
+    };
+  }, [analysisData]);
 
   const handleFileSelect = (e) => {
     const file = e.target.files[0];
@@ -39,6 +58,16 @@ export default function App() {
 
       setAudioFile(file);
     }
+  };
+
+  const handleClearAudio = (e) => {
+    e.preventDefault();
+    if (audioRef.current) {
+      audioRef.current.src = "";
+      console.log("🎵 Audio element src limpo");
+    }
+    setAudioFile(null);
+    setIsPlaying(false);
   };
 
   const handlePreview = async () => {
@@ -76,14 +105,16 @@ export default function App() {
         audioRef.current.load();
       }
     }
-  }
+  };
 
   // Enviar para análise
   const handleAnalyse = async () => {
+    setLoading(true);
+
     if (!audioFile) return;
 
     const formData = new FormData();
-    formData.append("file", audioFile);
+    formData.append("audio", audioFile);
 
     try {
       const res = await fetch("http://127.0.0.1:5000/analyse", {
@@ -95,33 +126,44 @@ export default function App() {
       setAnalysisData(data);
     } catch (err) {
       console.error("Erro na análise:", err);
+    } finally {
+      setLoading(false);
     }
   };
 
-  // Componente que desenha os pontos 3D
   const Graph3D = ({ data }) => {
-    // Montando pontos pelo índice
-    const points = [];
-    const length = Math.min(
-      data.spread.length,
-      data.centroid.length,
-      data.temp.length
+    const colors = data.time.map((_, i) =>
+      i === currentIndex ? "red" : "hotpink"
     );
-
-    for (let i = 0; i < length; i++) {
-      points.push(
-        new THREE.Vector3(data.spread[i], data.centroid[i], data.temp[i])
-      );
-    }
-
-    const geometry = new THREE.BufferGeometry().setFromPoints(points);
 
     return (
-      <line>
-        <bufferGeometry attach="geometry" {...geometry} />
-        <lineBasicMaterial attach="material" color="hotpink" linewidth={2} />
-      </line>
+      <Plot
+        data={[
+          {
+            x: data.time,
+            y: data.centroid,
+            z: data.spread,
+            mode: "lines+markers",
+            type: "scatter3d",
+            marker: { size: 3, color: colors },
+          },
+        ]}
+        layout={{
+          autosize: true,
+          scene: {
+            xaxis: { title: "Tempo (s)" },
+            yaxis: { title: "Centroid (Hz)" },
+            zaxis: { title: "Spread (Hz)" },
+          },
+          margin: { l: 0, r: 0, b: 0, t: 0 },
+        }}
+        style={{ width: "100%", height: "500px" }}
+      />
     );
+  };
+
+  const simpleFileName = (name) => {
+    return name.length > 30 ? name.slice(0, 30) + "..." : name;
   };
 
   return (
@@ -182,58 +224,92 @@ export default function App() {
         </label>
       </div>
 
-      <div className="w-full flex gap-4 items-center justify-between">
-        {/* button play */}
-        <div className="text-center mb-4">
-          <button
-            onClick={handlePreview}
-            className="bg-blue-500 hover:bg-blue-600 text-white font-bold p-4 rounded-full text-lg transition-all transform hover:scale-105 active:scale-95"
-          >
-            {isPlaying ? (
-              <Pause size={16} color="#fff" />
-            ) : (
-              <Play size={16} color="#fff" />
-            )}
-          </button>
-        </div>
-
-        {audioFile && (
-          <div className="flex-1 bg-blue-50 rounded-lg p-2 mb-4">
-            <div className="flex items-center justify-between">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-blue-900 truncate">
-                  📄 {audioFile.name}
-                </p>
-                <p className="text-xs text-blue-700">
-                  📊 {(audioFile.size / 1024 / 1024).toFixed(2)} MB •{" "}
-                  {audioFile.type}
-                </p>
-              </div>
+      {/** analyse button */}
+      <div>
+        <div className="w-full flex gap-4 items-center justify-between">
+          {/* button play */}
+          {audioFile && (
+            <div className="text-center mb-4">
               <button
-                // onClick={removeFile}
-                className="ml-3 p-2 text-blue-400 hover:text-red-500 transition-colors"
-                title="Remover arquivo"
+                onClick={handlePreview}
+                className="bg-blue-500 hover:bg-blue-600 text-white font-bold p-4 rounded-full text-lg transition-all transform hover:scale-105 active:scale-95"
               >
-                ❌
+                {isPlaying ? (
+                  <Pause size={16} color="#fff" />
+                ) : (
+                  <Play size={16} color="#fff" />
+                )}
               </button>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Hidden Audio Element */}
-        <audio
-          ref={audioRef}
-          onEnded={() => {
-            setIsPlaying(false);
-            console.log("🔚 Audio terminou");
-          }}
-          onError={(e) => {
-            console.error("❌ Erro no audio element:", e);
-            setError("Erro ao carregar arquivo de áudio");
-          }}
-          preload="none"
-        />
+          {audioFile && (
+            <div className="flex-1 bg-blue-50 rounded-lg p-2 mb-4">
+              <div className="flex items-center justify-between">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-blue-900 truncate">
+                    📄 {simpleFileName(audioFile.name)}
+                  </p>
+                  <p className="text-xs text-blue-700">
+                    📊 {(audioFile.size / 1024 / 1024).toFixed(2)} MB • {" "}
+                    {audioFile.type}
+                  </p>
+                </div>
+                <button
+                  onClick={handleClearAudio}
+                  className="ml-3 p-2 text-blue-400 hover:text-red-500 transition-colors"
+                  title="Remover arquivo"
+                >
+                  {" "}
+                  ❌{" "}
+                </button>{" "}
+              </div>{" "}
+            </div>
+          )}
+
+          {/* Hidden Audio Element */}
+          <audio
+            ref={audioRef}
+            onEnded={() => {
+              setIsPlaying(false);
+              console.log("🔚 Audio terminou");
+            }}
+            onError={(e) => {
+              console.error("❌ Erro no audio element:", e);
+              setError("Erro ao carregar arquivo de áudio");
+            }}
+            preload="none"
+          />
+        </div>
+
+        <div className="flex items-center justify-between mb-4 w-full">
+          {/** Button Analyse */}
+
+          {loading ? (
+            <div className="w-full flex justify-center items-center">
+              <div className=" w-6 h-6 border-4 border-green-500 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          ) : (
+            <button
+              onClick={handleAnalyse}
+              disabled={!audioFile}
+              className="w-full bg-green-500 hover:bg-green-600 text-white font-bold p-2 rounded-2xl text-lg transition-all transform disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Analisar
+            </button>
+          )}
+        </div>
       </div>
+
+      {/** Result Section */}
+      {analysisData && (
+        <div
+          className="w-full h-[400px] rounded-2xl shadow-lg mt-6"
+          id="result-section"
+        >
+          <Graph3D data={analysisData} />
+        </div>
+      )}
     </div>
   );
 }
