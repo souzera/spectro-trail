@@ -1,0 +1,13 @@
+# ENV Files
+
+.env
+
+.venv
+venv
+
+# LOCAL FILES
+
+*.pyc
+__pycache__/
+
+uploads/
