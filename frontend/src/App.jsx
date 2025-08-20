@@ -68,10 +68,12 @@ export default function App() {
     }
     setAudioFile(null);
     setIsPlaying(false);
+    setAnalysisData(null);
   };
 
   const handlePreview = async () => {
     console.log("▶️ Tentando reproduzir...");
+    setCurrentIndex(null);
 
     if (!audioRef.current) {
       console.log("❌ audioRef não existe");
@@ -117,7 +119,7 @@ export default function App() {
     formData.append("audio", audioFile);
 
     try {
-      const res = await fetch("http://127.0.0.1:5000/analyse", {
+      const res = await fetch("http://192.168.3.109:5000/analyse", {
         method: "POST",
         body: formData,
       });
@@ -141,17 +143,19 @@ export default function App() {
         data={[
           {
             x: data.time,
-            y: data.centroid,
+            y : data.centroid,
             z: data.spread,
             mode: "lines+markers",
             type: "scatter3d",
-            marker: { size: 3, color: colors },
+            marker: { size: 2, color: colors },
           },
         ]}
         layout={{
           autosize: true,
+          showlegend: true,
+          legend: { orientation: "h", y: -0.2 },
           scene: {
-            xaxis: { title: "Tempo (s)" },
+            xaxis: { title: "Time (s)" },
             yaxis: { title: "Centroid (Hz)" },
             zaxis: { title: "Spread (Hz)" },
           },
